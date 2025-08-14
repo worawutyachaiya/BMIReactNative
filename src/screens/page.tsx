@@ -6,34 +6,79 @@ const { width } = Dimensions.get('window');
 const BMICalculatorApp = () => {
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
-  const [unit, setUnit] = useState('metric'); // metric or imperial
+  const [unit, setUnit] = useState('metric');
   const [bmiResult, setBmiResult] = useState<string | null>(null);
   const [bmiCategory, setBmiCategory] = useState('');
   const [showResult, setShowResult] = useState(false);
 
-  const calculateBMI = () => {
-    if (!height || !weight) {
+  const handleNumericInput = (text: string, setValue: (value: string) => void) => {
+    const numericValue = text.replace(/[^0-9.]/g, '');
+    const parts = numericValue.split('.');
+    let cleanValue = parts[0];
+    if (parts.length > 1) {
+      cleanValue += '.' + parts.slice(1).join('');
+      cleanValue = cleanValue.substring(0, cleanValue.indexOf('.') + 3);
+    }
+    setValue(cleanValue);
+  };
+
+  const validateInputs = () => {
+    if (!height.trim() || !weight.trim()) {
       Alert.alert('ข้อผิดพลาด', 'กรุณากรอกส่วนสูงและน้ำหนัก');
+      return false;
+    }
+
+    const heightNum = parseFloat(height);
+    const weightNum = parseFloat(weight);
+
+    if (isNaN(heightNum) || isNaN(weightNum)) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกเฉพาะตัวเลข');
+      return false;
+    }
+
+    if (unit === 'metric') {
+      if (heightNum < 50 || heightNum > 300) {
+        Alert.alert('ข้อผิดพลาด', 'ส่วนสูงควรอยู่ระหว่าง 50-300 เซนติเมตร');
+        return false;
+      }
+      if (weightNum < 1 || weightNum > 1000) {
+        Alert.alert('ข้อผิดพลาด', 'น้ำหนักควรอยู่ระหว่าง 1-1000 กิโลกรัม');
+        return false;
+      }
+    } else {
+      if (heightNum < 20 || heightNum > 120) {
+        Alert.alert('ข้อผิดพลาด', 'ส่วนสูงควรอยู่ระหว่าง 20-120 นิ้ว');
+        return false;
+      }
+      if (weightNum < 2 || weightNum > 2200) {
+        Alert.alert('ข้อผิดพลาด', 'น้ำหนักควรอยู่ระหว่าง 2-2200 ปอนด์');
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const calculateBMI = () => {
+    if (!validateInputs()) {
       return;
     }
 
     let heightInMeters, weightInKg;
+    const heightNum = parseFloat(height);
+    const weightNum = parseFloat(weight);
     
     if (unit === 'metric') {
-      heightInMeters = parseFloat(height) / 100; // cm to meters
-      weightInKg = parseFloat(weight);
+      heightInMeters = heightNum / 100;
+      weightInKg = weightNum;
     } else {
-      // Imperial (feet/inches to meters, pounds to kg)
-      const feet = Math.floor(parseFloat(height) / 12);
-      const inches = parseFloat(height) % 12;
-      heightInMeters = (feet * 0.3048) + (inches * 0.0254);
-      weightInKg = parseFloat(weight) * 0.453592;
+      heightInMeters = heightNum * 0.0254;
+      weightInKg = weightNum * 0.453592;
     }
 
     const bmi = weightInKg / (heightInMeters * heightInMeters);
     setBmiResult(bmi.toFixed(1));
     
-    // Determine BMI category
     if (bmi < 18.5) {
       setBmiCategory('น้ำหนักน้อย');
     } else if (bmi >= 18.5 && bmi < 25) {
@@ -56,22 +101,23 @@ const BMICalculatorApp = () => {
   };
 
   const getBMIColor = (bmi: number) => {
-    if (bmi < 18.5) return '#3498db'; // Blue for underweight
-    if (bmi < 25) return '#2ecc71'; // Green for normal
-    if (bmi < 30) return '#f39c12'; // Orange for overweight
-    return '#e74c3c'; // Red for obese
+    if (bmi < 18.5) return '#3498db';
+    if (bmi < 25) return '#2ecc71';
+    if (bmi < 30) return '#f39c12';
+    return '#e74c3c';
   };
 
   const getWeightRange = () => {
     if (!height) return '';
     
+    const heightNum = parseFloat(height);
+    if (isNaN(heightNum)) return '';
+    
     let heightInMeters;
     if (unit === 'metric') {
-      heightInMeters = parseFloat(height) / 100;
+      heightInMeters = heightNum / 100;
     } else {
-      const feet = Math.floor(parseFloat(height) / 12);
-      const inches = parseFloat(height) % 12;
-      heightInMeters = (feet * 0.3048) + (inches * 0.0254);
+      heightInMeters = heightNum * 0.0254;
     }
     
     const minWeight = 18.5 * heightInMeters * heightInMeters;
@@ -91,7 +137,6 @@ const BMICalculatorApp = () => {
         <Text style={styles.subtitle}>คำนวณดัชนีมวลกาย</Text>
       </View>
 
-      {/* Unit Toggle */}
       <View style={styles.unitContainer}>
         <TouchableOpacity
           style={[styles.unitButton, unit === 'metric' && styles.unitButtonActive]}
@@ -111,7 +156,6 @@ const BMICalculatorApp = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Input Section */}
       <View style={styles.inputContainer}>
         <View style={styles.inputGroup}>
           <Text style={styles.label}>
@@ -121,14 +165,19 @@ const BMICalculatorApp = () => {
             <TextInput
               style={styles.input}
               value={height}
-              onChangeText={setHeight}
+              onChangeText={(text) => handleNumericInput(text, setHeight)}
               placeholder={unit === 'metric' ? "170" : "70"}
               keyboardType="numeric"
+              maxLength={5}
+              placeholderTextColor="#95a5a6"
             />
             <Text style={styles.unitLabel}>
               {unit === 'metric' ? 'cm' : 'in'}
             </Text>
           </View>
+          <Text style={styles.hintText}>
+            {unit === 'metric' ? 'ช่วง: 50-300 cm' : 'ช่วง: 20-120 inches'}
+          </Text>
         </View>
 
         <View style={styles.inputGroup}>
@@ -139,35 +188,36 @@ const BMICalculatorApp = () => {
             <TextInput
               style={styles.input}
               value={weight}
-              onChangeText={setWeight}
+              onChangeText={(text) => handleNumericInput(text, setWeight)}
               placeholder={unit === 'metric' ? "65" : "150"}
               keyboardType="numeric"
+              maxLength={6}
+              placeholderTextColor="#95a5a6"
             />
             <Text style={styles.unitLabel}>
               {unit === 'metric' ? 'kg' : 'lbs'}
             </Text>
           </View>
+          <Text style={styles.hintText}>
+            {unit === 'metric' ? 'ช่วง: 1-1000 kg' : 'ช่วง: 2-2200 lbs'}
+          </Text>
         </View>
       </View>
 
-      {/* Calculate Button */}
       <TouchableOpacity style={styles.calculateButton} onPress={calculateBMI}>
         <Text style={styles.calculateButtonText}>คำนวณ BMI</Text>
       </TouchableOpacity>
 
-      {/* Results Section */}
       {showResult && (
         <View style={styles.resultContainer}>
           <Text style={styles.resultTitle}>ผลลัพธ์ของคุณ</Text>
           
-          {/* BMI Value Display */}
           <View style={[styles.bmiValueContainer, { backgroundColor: getBMIColor(parseFloat(bmiResult ?? '0')) }]}>
             <Text style={styles.bmiValue}>{bmiResult}</Text>
             <Text style={styles.bmiLabel}>BMI</Text>
             <Text style={styles.bmiCategory}>{bmiCategory}</Text>
           </View>
 
-          {/* BMI Categories */}
           <View style={styles.categoriesContainer}>
             <Text style={styles.categoriesTitle}>คำอธิบายสถานะสุขภาพ</Text>
             
@@ -192,7 +242,6 @@ const BMICalculatorApp = () => {
             </View>
           </View>
 
-          {/* Weight Range Recommendation */}
           {height && (
             <View style={styles.recommendationContainer}>
               <Text style={styles.recommendationTitle}>ช่วงน้ำหนักที่เหมาะสม:</Text>
@@ -200,7 +249,6 @@ const BMICalculatorApp = () => {
             </View>
           )}
 
-          {/* Health Tips */}
           <View style={styles.tipsContainer}>
             <Text style={styles.tipsTitle}>คำแนะนำสุขภาพ</Text>
             {bmiResult && parseFloat(bmiResult) < 18.5 && (
@@ -226,7 +274,6 @@ const BMICalculatorApp = () => {
             )}
           </View>
 
-          {/* Reset Button */}
           <TouchableOpacity style={styles.resetButton} onPress={resetCalculator}>
             <Text style={styles.resetButtonText}>คำนวณใหม่</Text>
           </TouchableOpacity>
@@ -321,6 +368,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#7f8c8d',
     fontWeight: '500',
+  },
+  hintText: {
+    fontSize: 12,
+    color: '#95a5a6',
+    marginTop: 5,
+    marginLeft: 5,
+    fontStyle: 'italic',
   },
   calculateButton: {
     backgroundColor: '#3498db',
